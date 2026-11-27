@@ -1,145 +1,104 @@
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState } from "react";
+import { ArrowUpRight, BriefcaseBusiness, ChartNoAxesCombined, CircleDollarSign, Code2, Database, Settings2 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Users, Briefcase, CheckCircle, Star, TrendingUp, DollarSign } from "lucide-react";
 import heroImage from "@/assets/hero-business.jpg";
+import logo from "@/assets/logo.svg";
+import "./Home.css";
 
-const Home = () => {
-  const stats = [
-    { label: "Active CXOs", value: "500+", icon: Users },
-    { label: "Successful Matches", value: "1,200+", icon: CheckCircle },
-    { label: "Client Satisfaction", value: "98%", icon: Star },
-    { label: "Average ROI", value: "3.2x", icon: TrendingUp },
-  ];
+const roles = [
+  { title: "Fractional CFO", focus: "Finance & capital", icon: CircleDollarSign, summary: "Build a clearer view of cash, margins, and capital needs for the decisions ahead.", deliverable: "A cash-flow forecast, management reporting cadence, and an agreed financial plan." },
+  { title: "Fractional CTO", focus: "Product & engineering", icon: Code2, summary: "Make technology and engineering decisions that support the product roadmap.", deliverable: "An engineering roadmap with priorities, ownership, and architecture decisions." },
+  { title: "Fractional COO", focus: "Operations & delivery", icon: Settings2, summary: "Bring structure to operations when growth outpaces existing processes.", deliverable: "A prioritized operating plan and a review cadence for delivery, quality, and capacity." },
+  { title: "Fractional CMO", focus: "Marketing & growth", icon: ChartNoAxesCombined, summary: "Clarify positioning and align marketing activity with commercial goals.", deliverable: "A go-to-market plan, channel priorities, and a way to track demand generation." },
+  { title: "Fractional CIO", focus: "IT & transformation", icon: BriefcaseBusiness, summary: "Prioritize systems, investment, and delivery across a changing IT landscape.", deliverable: "A technology portfolio review and a sequenced transformation roadmap." },
+  { title: "Fractional CDO", focus: "Data & analytics", icon: Database, summary: "Make reporting and governance serve the decisions your teams make every day.", deliverable: "A data ownership model and a shortlist of analytics priorities tied to business decisions." },
+];
 
-  const cxoRoles = [
-    { role: "Chief Financial Officer", abbr: "CFO", description: "Financial strategy and planning" },
-    { role: "Chief Marketing Officer", abbr: "CMO", description: "Marketing and brand strategy" },
-    { role: "Chief Technology Officer", abbr: "CTO", description: "Technology leadership" },
-    { role: "Chief Operating Officer", abbr: "COO", description: "Operations optimization" },
-    { role: "Chief Information Officer", abbr: "CIO", description: "Information systems strategy" },
-    { role: "Chief Data Officer", abbr: "CDO", description: "Data strategy and analytics" },
-  ];
+const steps = [
+  { title: "Describe the need", copy: "Share the business challenge, the decisions on the table, and when you need someone to start." },
+  { title: "Agree the scope", copy: "Set the mandate, time commitment, deliverables, and the criteria you’ll use to evaluate progress." },
+  { title: "Start the engagement", copy: "Give the executive the context and access they need, then review progress against the agreed priorities." },
+];
 
+const inbox = "cloudcxo@rightsense.in";
+const joinEmail = `mailto:${inbox}?subject=${encodeURIComponent("CloudCXO executive network")}`;
+
+function requestEmail(role?: string) {
+  const subject = role ? `CloudCXO inquiry | ${role}` : "CloudCXO leadership inquiry";
+  const body = "Hello CloudCXO,\n\nWe’d like to discuss a leadership requirement.\n\nCompany:\nBusiness priority:\nTarget start date:\n";
+  return `mailto:${inbox}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+export default function Home({ marketing = false }: { marketing?: boolean }) {
+  const [roleIndex, setRoleIndex] = useState(0);
+  const role = roles[roleIndex];
+  const Content = marketing ? "main" : "div";
   return (
-    <div className="min-h-screen bg-background">
-      {/* Hero Section */}
-      <section className="relative py-20 lg:py-32 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-subtle opacity-50" />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div className="animate-fade-in">
-              <h1 className="text-4xl lg:text-6xl font-bold text-foreground mb-6">
-                Connect with
-                <span className="bg-gradient-primary bg-clip-text text-transparent"> Elite CXOs</span>
-              </h1>
-              <p className="text-xl text-muted-foreground mb-8 leading-relaxed">
-                Access fractional C-level executives who bring enterprise-grade expertise to scale your business. From CFOs to CTOs, find the right executive talent for your specific needs.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-4">
-                <Button variant="professional" size="lg" asChild>
-                  <Link to="/request-cxo">
-                    Find a CXO <ArrowRight className="w-5 h-5" />
-                  </Link>
-                </Button>
-                <Button variant="outline" size="lg" asChild>
-                  <Link to="/register">
-                    Join as Executive
-                  </Link>
-                </Button>
-              </div>
-            </div>
-            <div className="relative animate-scale-in">
-              <img
-                src={heroImage}
-                alt="Professional business meeting"
-                className="rounded-2xl shadow-hover w-full h-auto object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-background/20 to-transparent rounded-2xl" />
+    <div className="cx-home">
+      {marketing && (
+        <header className="cx-header">
+          <div className="cx-wrap cx-header-inner">
+            <a href="#top" aria-label="CloudCXO home"><img src={logo} alt="CloudCXO" width="125" height="50" /></a>
+            <nav aria-label="Main navigation"><a href="#expertise">Expertise</a><a href="#process">How it works</a><a href="#executives">For executives</a></nav>
+            <a className="cx-button cx-small" href="#contact">Talk to CloudCXO</a>
+          </div>
+        </header>
+      )}
+      <Content>
+      <section className="cx-hero" id="top">
+        <div className="cx-wrap cx-hero-grid">
+          <div className="cx-hero-copy">
+            <p className="cx-label">Fractional executive leadership</p>
+            <h1>Senior leadership for your next big decision.</h1>
+            <p>Bring experienced C-level leadership into your business for a defined mandate, a period of change, or an ongoing part-time role.</p>
+            <div className="cx-actions">
+              {marketing ? <a href="#contact" className="cx-button">Find an executive</a> : <Link to="/request-cxo" className="cx-button">Find an executive</Link>}
+              <a href="#expertise" className="cx-button cx-outline">Explore expertise</a>
             </div>
           </div>
+          <figure className="cx-hero-image"><img src={heroImage} width="1920" height="1080" alt="Executives discussing an operating plan around a meeting table" /></figure>
+        </div>
+        <div className="cx-wrap cx-engagements" aria-label="Engagement options">
+          <div><strong>Fractional</strong><span>Ongoing leadership, part-time</span></div>
+          <div><strong>Interim</strong><span>Cover a leadership gap</span></div>
+          <div><strong>Project-based</strong><span>Deliver a specific mandate</span></div>
         </div>
       </section>
-
-      {/* Stats Section */}
-      <section className="py-16 bg-muted/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
-            {stats.map((stat, index) => (
-              <div key={stat.label} className="text-center animate-slide-up" style={{ animationDelay: `${index * 100}ms` }}>
-                <div className="flex justify-center mb-4">
-                  <div className="w-12 h-12 bg-gradient-primary rounded-lg flex items-center justify-center">
-                    <stat.icon className="w-6 h-6 text-primary-foreground" />
-                  </div>
-                </div>
-                <div className="text-3xl font-bold text-foreground mb-2">{stat.value}</div>
-                <div className="text-muted-foreground">{stat.label}</div>
-              </div>
+      <section id="expertise" className="cx-wrap cx-section" aria-labelledby="expertise-title">
+        <div className="cx-section-title"><p className="cx-label">Executive expertise</p><h2 id="expertise-title">What decision needs an owner?</h2><p>Explore the roles and the kind of work each engagement can cover.</p></div>
+        <div className="cx-expertise">
+          <div className="cx-role-list" role="group" aria-label="Explore executive roles">
+            {roles.map(({ title, focus, icon: Icon }, index) => (
+              <button key={title} type="button" className="cx-role" aria-pressed={index === roleIndex} onClick={() => setRoleIndex(index)}>
+                <Icon size={19} aria-hidden="true" /><span><strong>{title}</strong><small>{focus}</small></span>
+              </button>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* CXO Roles Section */}
-      <section className="py-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl lg:text-4xl font-bold text-foreground mb-6">
-              Executive Expertise Across All Functions
-            </h2>
-            <p className="text-xl text-muted-foreground max-w-3xl mx-auto">
-              Our network includes seasoned executives across all C-level functions, ready to provide strategic leadership for your business.
-            </p>
-          </div>
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {cxoRoles.map((role, index) => (
-              <Link to={`/cxos/${role.abbr}`} key={role.abbr}>
-                <Card className="group hover:shadow-hover transition-all duration-300 animate-fade-in h-full" style={{ animationDelay: `${index * 100}ms` }}>
-                  <CardHeader>
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="w-12 h-12 bg-gradient-primary rounded-lg flex items-center justify-center">
-                        <span className="text-primary-foreground font-bold text-sm">{role.abbr}</span>
-                      </div>
-                      <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />
-                    </div>
-                    <CardTitle className="text-lg">{role.role}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <CardDescription className="text-base">{role.description}</CardDescription>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
+          <div className="cx-role-detail" aria-live="polite">
+            <p className="cx-label">{role.focus}</p><h3>{role.title}</h3><p>{role.summary}</p>
+            <div className="cx-deliverable"><strong>Example engagement deliverables</strong><p>{role.deliverable}</p></div>
+            {marketing ? <a className="cx-inline" href={requestEmail(role.title)}>Discuss this role <ArrowUpRight size={16} aria-hidden="true" /></a> : <Link className="cx-inline" to={`/cxos/${role.title.split(" ")[1]}`}>Explore this role <ArrowUpRight size={16} aria-hidden="true" /></Link>}
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="py-20 bg-gradient-primary relative overflow-hidden">
-        <div className="absolute inset-0 bg-black/10" />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl lg:text-4xl font-bold text-primary-foreground mb-6">
-            Ready to Scale Your Business?
-          </h2>
-          <p className="text-xl text-primary-foreground/90 mb-8 max-w-2xl mx-auto">
-            Join hundreds of businesses that have accelerated their growth with our fractional CXO network.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Button variant="hero" size="lg" asChild>
-              <Link to="/request-cxo">
-                Post Your Requirement <ArrowRight className="w-5 h-5" />
-              </Link>
-            </Button>
-            <Button variant="outline" size="lg" className="bg-background/10 border-primary-foreground/20 text-primary-foreground hover:bg-background/20" asChild>
-              <Link to="/how-it-works">
-                Learn How It Works
-              </Link>
-            </Button>
-          </div>
+      <section id="process" className="cx-process" aria-labelledby="process-title">
+        <div className="cx-wrap cx-section">
+          <div className="cx-section-title"><p className="cx-label">How it works</p><h2 id="process-title">From requirement to engagement.</h2></div>
+          <ol className="cx-steps">
+            {steps.map(({ title, copy }) => <li key={title}><h3>{title}</h3><p>{copy}</p></li>)}
+          </ol>
         </div>
       </section>
+      <section id="contact" className="cx-wrap cx-section cx-contact" aria-label="Contact CloudCXO">
+        <article className="cx-contact-business"><p className="cx-label">For businesses</p><h2>Tell us what needs to move forward.</h2><p>Share the role, the business priority, and the outcome you want the executive to own.</p>
+          {marketing ? <a className="cx-button" href={requestEmail()}>Email a leadership requirement</a> : <Link className="cx-button" to="/request-cxo">Submit a leadership requirement</Link>}
+        </article>
+        <article id="executives"><p className="cx-label">For executives</p><h2>Join the CloudCXO network.</h2><p>Tell us where you’ve led teams, the mandates you take on, and your availability.</p>
+          {marketing ? <a className="cx-button cx-outline" href={joinEmail}>Email your interest</a> : <Link className="cx-button cx-outline" to="/register">Register your interest</Link>}
+        </article>
+      </section>
+      </Content>
+      {marketing && <footer className="cx-footer"><div className="cx-wrap"><div><img src={logo} alt="CloudCXO" width="105" height="42" /><p>By RightSense Technologies</p></div><a href={`mailto:${inbox}`}>{inbox}</a></div></footer>}
     </div>
   );
-};
-
-export default Home;
+}

@@ -52,6 +52,11 @@ To get started with local development, follow these steps:
 
 ## Deployment
 
+Run `npm run build:marketing` to generate the standalone CloudCXO website in
+`dist-marketing/`. This build includes the public-facing content and email
+inquiry links. It does not bundle the demo login, admin screens, or API and
+does not require an application server.
+
 This project includes multiple deploy options; choose the one that fits your workflow.
 
 - GitHub Pages (existing):

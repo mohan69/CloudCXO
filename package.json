@@ -10,6 +10,7 @@
     "dev:api": "node ./server/index.js",
     "dev:client": "vite",
     "build": "vite build",
+    "build:marketing": "vite build --mode marketing --outDir dist-marketing",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview",
