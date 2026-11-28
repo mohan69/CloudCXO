@@ -42,12 +42,18 @@
 .cx-engagements span { font-size: .88rem; color: var(--cx-muted); }
 .cx-section { padding-block: clamp(3rem, 7vw, 5.75rem); }
 .cx-section-title { max-width: 700px; margin-bottom: 1.5rem; }
-.cx-section-title > p:not(.cx-label), .cx-role-detail p:not(.cx-label), .cx-contact article > p:not(.cx-label) { color: var(--cx-muted); }
+.cx-section-title > p:not(.cx-label), .cx-category-description, .cx-role-detail p:not(.cx-label), .cx-contact article > p:not(.cx-label) { color: var(--cx-muted); }
+.cx-role-filters { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .65rem; }
+.cx-role-filters button { padding: .5rem .78rem; border: 1px solid var(--cx-line); border-radius: 7px; font-size: .9rem; font-weight: 750; }
+.cx-role-filters button:hover { background: #f0f6fa; }
+.cx-role-filters button[aria-pressed="true"] { color: #fff; background: var(--cx-blue); border-color: var(--cx-blue); }
+.cx-home p.cx-category-description { margin-bottom: .9rem; }
 .cx-expertise { display: grid; grid-template-columns: .95fr 1.05fr; gap: 1rem; align-items: stretch; }
-.cx-role-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+.cx-role-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: .55rem; }
 .cx-role { display: flex; gap: .65rem; align-items: center; padding: .8rem; border: 1px solid var(--cx-line); border-radius: 8px; background: white; color: var(--cx-ink); text-align: left; }
 .cx-role svg { flex: 0 0 auto; color: var(--cx-blue); }
 .cx-role strong, .cx-role small { display: block; }
+.cx-role strong { line-height: 1.22; }
 .cx-role small { color: var(--cx-muted); font-size: .75rem; }
 .cx-role:hover, .cx-role[aria-pressed="true"] { background: #ecf7f4; border-color: #9bcfc5; }
 .cx-role[aria-pressed="true"] svg { color: var(--cx-teal); }
@@ -83,6 +89,9 @@
   .cx-engagements { grid-template-columns: 1fr; padding-block: .35rem; }
   .cx-engagements div, .cx-engagements div + div { padding: .52rem 0; border-left: none; }
   .cx-role { padding: .62rem; }
+  .cx-role-list { max-height: 13.7rem; overflow-y: auto; padding: 3px; scroll-padding-block: .5rem; scrollbar-color: #739aaa #ecf3f7; }
+  .cx-role:focus-visible { outline-offset: -3px; }
+  .cx-role strong { font-size: .88rem; }
   .cx-steps, .cx-contact { grid-template-columns: 1fr; }
   .cx-footer > div { flex-wrap: wrap; }
 }
