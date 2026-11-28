@@ -14,7 +14,6 @@ const steps = [
 ];
 
 const inbox = "cloudcxo@rightsense.in";
-const joinEmail = `mailto:${inbox}?subject=${encodeURIComponent("CloudCXO talent network")}`;
 
 function requestEmail(role?: string) {
   const subject = role ? `CloudCXO inquiry | ${role}` : "CloudCXO engagement inquiry";
@@ -37,7 +36,7 @@ export default function Home({ marketing = false }: { marketing?: boolean }) {
         <header className="cx-header">
           <div className="cx-wrap cx-header-inner">
             <a href="#top" aria-label="CloudCXO home"><img src={logo} alt="CloudCXO" width="125" height="50" /></a>
-            <nav aria-label="Main navigation"><a href="#expertise">Explore roles</a><a href="#process">How it works</a><a href="#executives">Join the network</a></nav>
+            <nav aria-label="Main navigation"><a href="#expertise">Explore roles</a><a href="/marketplace">Requirements</a><a href="#executives">Join the network</a></nav>
             <a className="cx-button cx-small" href="#contact">Talk to CloudCXO</a>
           </div>
         </header>
@@ -52,6 +51,7 @@ export default function Home({ marketing = false }: { marketing?: boolean }) {
             <div className="cx-actions">
               {marketing ? <a href="#contact" className="cx-button">Find an executive</a> : <Link to="/request-cxo" className="cx-button">Find an executive</Link>}
               <a href="#expertise" className="cx-button cx-outline" onClick={() => setSelection({ category: "aiDelivery", index: 0 })}>Explore AI delivery roles</a>
+              {marketing && <a href="/marketplace" className="cx-button cx-outline">Browse requirements</a>}
             </div>
           </div>
           <figure className="cx-hero-image"><img src={heroImage} width="1920" height="1080" alt="Executives discussing an operating plan around a meeting table" /></figure>
@@ -105,10 +105,10 @@ export default function Home({ marketing = false }: { marketing?: boolean }) {
       </section>
       <section id="contact" className="cx-wrap cx-section cx-contact" aria-label="Contact CloudCXO">
         <article className="cx-contact-business"><p className="cx-label">For businesses</p><h2>Tell us what needs to move forward.</h2><p>Share the role, business priority, and outcome you want the engagement to deliver.</p>
-          {marketing ? <a className="cx-button" href={requestEmail()}>Email your requirement</a> : <Link className="cx-button" to="/request-cxo">Submit a leadership requirement</Link>}
+          {marketing ? <a className="cx-button" href="/marketplace?view=customer">Register and post a requirement</a> : <Link className="cx-button" to="/request-cxo">Submit a leadership requirement</Link>}
         </article>
         <article id="executives"><p className="cx-label">For executives &amp; specialists</p><h2>Join the CloudCXO network.</h2><p>Tell us about the mandates you’ve led or systems you’ve delivered, and when you’re available.</p>
-          {marketing ? <a className="cx-button cx-outline" href={joinEmail}>Email your interest</a> : <Link className="cx-button cx-outline" to="/register">Register your interest</Link>}
+          {marketing ? <a className="cx-button cx-outline" href="/marketplace?view=candidate">Register as a candidate</a> : <Link className="cx-button cx-outline" to="/register">Register your interest</Link>}
         </article>
       </section>
       </Content>

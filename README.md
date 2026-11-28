@@ -57,6 +57,16 @@ Run `npm run build:marketing` to generate the standalone CloudCXO website in
 inquiry links. It does not bundle the demo login, admin screens, or API and
 does not require an application server.
 
+The hosted marketplace uses `npm run build:marketplace`. It packages the
+marketing site and marketplace in `dist-marketplace/server/index.js`, with
+the database migrations under `marketplace/drizzle/`. Configure the Sites
+Worker D1 binding as `DB` and set `CLOUDCXO_TEAM_EMAILS` to a comma-separated
+list of verified ChatGPT sign-in addresses for the CloudCXO review team.
+The hosted site uses Sites sign-in for customer, candidate and team access.
+Run the workflow and privacy regression check with
+`node --test marketplace/test.mjs` on a Node release that supports
+`node:sqlite`.
+
 This project includes multiple deploy options; choose the one that fits your workflow.
 
 - GitHub Pages (existing):

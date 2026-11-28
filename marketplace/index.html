@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Browse current CloudCXO requirements, register for free, and request vetted introductions.">
+  <title>CloudCXO | Requirements and matching</title>
+  <link rel="stylesheet" href="/marketplace/site.css">
+  <script type="module" src="/marketplace/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap header-row">
+      <a class="brand" href="/" aria-label="CloudCXO home"><img src="/marketplace/logo.svg" alt="CloudCXO" width="125" height="50"></a>
+      <nav aria-label="Marketplace navigation">
+        <a href="/marketplace" data-view="board">Requirements</a>
+        <a href="/marketplace?view=workspace" data-view="workspace">My workspace</a>
+        <a href="/marketplace?view=team" id="team-nav" data-view="team" hidden>Team review</a>
+      </nav>
+      <a id="account" class="minor" href="/signin-with-chatgpt?return_to=%2Fmarketplace" target="_top">Sign in</a>
+    </div>
+  </header>
+  <main class="wrap" id="main">
+    <header class="intro">
+      <p class="eyebrow">CloudCXO marketplace</p>
+      <h1>Find the right fit.</h1>
+      <p>Browse current requirements or register to post a requirement or build your candidate profile. Registration is free for both.</p>
+      <div class="actions">
+        <a class="button" href="/marketplace?view=customer" data-view="customer">Register as a customer</a>
+        <a class="button secondary" href="/marketplace?view=candidate" data-view="candidate">Register as a candidate</a>
+      </div>
+    </header>
+    <div id="message" role="status" class="message" hidden></div>
+    <section id="content" aria-label="Marketplace" aria-busy="true"><p>Loading requirements…</p></section>
+  </main>
+  <footer class="wrap footer">
+    <span>CloudCXO by RightSense Technologies</span>
+    <a href="mailto:cloudcxo@rightsense.in">cloudcxo@rightsense.in</a>
+  </footer>
+</body>
+</html>

@@ -11,6 +11,7 @@
     "dev:client": "vite",
     "build": "vite build",
     "build:marketing": "vite build --mode marketing --outDir dist-marketing",
+    "build:marketplace": "npm run build:marketing && node marketplace/build.mjs",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview",
