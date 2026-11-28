@@ -6,7 +6,8 @@ const engagements = ["Fractional", "Interim", "Project-based", "Contract", "Perm
 const statusText = { pending: "Awaiting review", published: "Published", approved: "Approved", declined: "Review declined", closed: "Closed", withdrawn: "Withdrawn" };
 let session = { signedIn: false, staff: false };
 let currentView = new URL(location.href).searchParams.get("view") || "board";
-let options = {};
+let options = Object.fromEntries(new URLSearchParams(location.search));
+let recovery = "";
 let renderId = 0;
 const pageSize = 20;
 const escape = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -14,6 +15,9 @@ const signIn = () => "/signin-with-chatgpt?return_to=" + encodeURIComponent(loca
 const action = (label, key, values = {}, style = "") =>
   `<button type="button" class="button ${style}" data-action="${key}" ${Object.entries(values).map(([name, value]) => `data-${name}="${escape(value)}"`).join(" ")}>${escape(label)}</button>`;
 const pageLink = (label, view) => `<a class="button secondary" href="/marketplace?view=${view}" data-view="${view}">${label}</a>`;
+const authLink = (label, view, next = "workspace") =>
+  `<a href="/marketplace?view=${view}&amp;next=${next}" data-view="${view}" data-next="${next}">${label}</a>`;
+const nextView = value => ["customer", "candidate", "board", "requirement", "workspace"].includes(value) ? value : "workspace";
 const tag = value => `<span class="tag">${escape(value)}</span>`;
 const status = key => tag(statusText[key] || key);
 const tags = values => `<div class="meta">${values.filter(Boolean).map(tag).join("")}</div>`;
@@ -115,6 +119,26 @@ function formPanel(form, record = {}) {
     </form></div>`;
 }
 
+function authPanel(kind, next) {
+  const signup = kind === "signup", recover = kind === "recover";
+  const title = signup ? (next === "customer" ? "Create a customer account" : next === "candidate" ? "Create a candidate account" : "Create a CloudCXO account") :
+    recover ? "Reset your password" : "Sign in to CloudCXO";
+  const note = signup ? "Registration is free. Use a company email, Gmail, or another email address. CloudCXO keeps your email private and vets contact details before sharing them for an approved introduction." :
+    recover ? "Enter your account email and the recovery code you saved when you registered." : "Use the email and password you registered with.";
+  return `<div class="panel"><h2>${title}</h2><p>${note}</p>
+    <form class="form-grid" data-form="${kind}" data-next="${next}">
+      <label>Email address<input name="email" type="email" autocomplete="username" maxlength="180" required></label>
+      <label>${recover ? "New password" : "Password"}<input name="password" type="password" autocomplete="${signup || recover ? "new-password" : "current-password"}" maxlength="256" ${signup || recover ? 'minlength="12"' : ""} required></label>
+      ${recover ? '<label class="wide">Recovery code<input name="recovery code" maxlength="64" autocomplete="off" spellcheck="false" required></label>' : ""}
+      ${signup || recover ? '<p class="help wide">Use a password of at least 12 characters.</p>' : ""}
+      <div class="actions wide"><button type="submit" class="button">${signup ? "Create free account" : recover ? "Reset password" : "Sign in"}</button></div>
+    </form>
+    <div class="actions">
+      ${signup || recover ? authLink("Sign in", "signin", next) : authLink("Create a free account", "signup", next) + authLink("Use a recovery code", "recover", next)}
+      ${kind === "signin" ? '<a href="/signin-with-chatgpt?return_to=%2Fmarketplace%3Fview%3Dworkspace" target="_top">Use previous marketplace sign-in</a>' : ""}
+    </div></div>`;
+}
+
 async function board() {
   const { q = "", mode = "", offset = 0 } = options;
   const data = await api(query("/api/requirements", { q, mode, offset }));
@@ -127,7 +151,7 @@ async function board() {
     </form>
     ${list(data.items.map(row => requirementCard(row, session.signedIn
       ? action("Request introduction", "introduce", { requirement: row.id }, "secondary")
-      : `<a class="button secondary" href="${signIn()}" target="_top">Sign in to request an introduction</a>`)).join(""),
+      : authLink("Sign in to request an introduction", "signin", "board"))).join(""),
     q || mode ? "No published requirements match these filters." : "No requirements have been published yet. Customers can register and submit the first listing.")}
     ${pagination(data.total, offset)}</div>`;
 }
@@ -170,8 +194,16 @@ function team(queue) {
 }
 
 async function page() {
+  if (recovery && currentView === "save-recovery") return `<div class="panel"><h2>Save your recovery code</h2>
+    <p>Store this code somewhere private. You’ll need it to reset your password, and CloudCXO displays it only once.</p>
+    <p><strong><code>${escape(recovery.match(/.{4}/g).join("-"))}</code></strong></p>
+    <div class="actions">${action("I’ve saved my code", "finish-auth")}</div></div>`;
   if (currentView === "board") return board();
-  if (!session.signedIn) return `<div class="panel"><h2>Sign in to continue</h2><p>Registration is free. Sign in with a free ChatGPT account to save your profile and see your workspace.</p><div class="actions"><a class="button" href="${signIn()}" target="_top">Sign in with ChatGPT</a></div></div>`;
+  if (currentView === "team" && !session.staff) return `<div class="panel"><h2>Team review</h2><p>This view is available to authorized CloudCXO team members.</p>${session.source === "email" ? "<p>Sign out of your marketplace account to use your team sign-in.</p>" : `<a class="button" href="${signIn()}" target="_top">Team sign-in</a>`}</div>`;
+  if (!session.signedIn) {
+    if (["customer", "candidate"].includes(currentView)) return authPanel("signup", currentView);
+    return authPanel(["signup", "recover"].includes(currentView) ? currentView : "signin", nextView(options.next || currentView));
+  }
   if (currentView === "team") return team(await api("/api/team"));
   if (currentView === "matches" || currentView === "recommended") {
     const matches = currentView === "matches";
@@ -196,7 +228,21 @@ async function render() {
   const id = ++renderId;
   content.setAttribute("aria-busy", "true");
   account.textContent = session.signedIn ? "Sign out" : "Sign in";
-  account.href = session.signedIn ? "/signout-with-chatgpt?return_to=%2Fmarketplace" : signIn();
+  delete account.dataset.view;
+  delete account.dataset.action;
+  account.removeAttribute("target");
+  if (session.source === "sites") {
+    account.href = "/signout-with-chatgpt?return_to=%2Fmarketplace";
+    account.target = "_top";
+  } else if (session.signedIn) {
+    account.href = "/marketplace";
+    account.dataset.action = "signout";
+  } else {
+    const next = nextView(currentView);
+    account.href = query("/marketplace", { view: "signin", next });
+    account.dataset.view = "signin";
+    account.dataset.next = next;
+  }
   document.querySelector("#team-nav").hidden = !session.staff;
   try {
     const markup = await page();
@@ -210,8 +256,9 @@ async function render() {
 function navigate(view, extra = {}) {
   currentView = view;
   options = extra;
+  if (view !== "save-recovery") recovery = "";
   const url = new URL(location.href);
-  url.search = view === "board" ? "" : new URLSearchParams({ view, ...(extra.id ? { id: extra.id } : {}) });
+  url.search = view === "board" ? "" : new URLSearchParams({ view, ...(extra.id ? { id: extra.id } : {}), ...(extra.next ? { next: extra.next } : {}) });
   history.replaceState({}, "", url);
   return render();
 }
@@ -230,6 +277,18 @@ document.addEventListener("submit", async event => {
   const button = form.querySelector("button[type=submit]");
   button.disabled = true;
   try {
+    if (["signup", "signin", "recover"].includes(type)) {
+      const result = await api("/api/auth/" + type, values);
+      session = await api("/api/session");
+      const next = nextView(form.dataset.next);
+      if (result.recovery) {
+        recovery = result.recovery;
+        await navigate("save-recovery", { next });
+      } else {
+        await navigate(next);
+      }
+      return;
+    }
     values.consent = form.elements.consent?.checked ?? false;
     if (values.experience !== undefined) values.experience = Number(values.experience);
     await api(type === "requirement" ? "/api/requirements" : "/api/" + type, values);
@@ -244,18 +303,25 @@ document.addEventListener("click", async event => {
   if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
     showMessage("");
-    await navigate(link.dataset.view);
+    await navigate(link.dataset.view, link.dataset.next ? { next: link.dataset.next } : {});
     return;
   }
-  const button = event.target.closest("button[data-action]");
+  const button = event.target.closest("[data-action]");
   if (!button) return;
+  event.preventDefault();
   showMessage("");
   const { action: kind, id, requirement, candidate, decision, offset } = button.dataset;
   if (kind === "matches") { await navigate("matches", { id }); return; }
   if (kind === "page") { await navigate(currentView, { ...options, offset: Number(offset) }); return; }
   button.disabled = true;
   try {
-    if (kind === "introduce") {
+    if (kind === "finish-auth") {
+      await navigate(nextView(options.next));
+    } else if (kind === "signout") {
+      await api("/api/auth/signout", {});
+      session = await api("/api/session");
+      await navigate("board");
+    } else if (kind === "introduce") {
       await api("/api/introduction", { requirement, candidate });
       showMessage("Introduction requested. Track the review in My workspace.");
     } else if (kind === "contact") {
@@ -272,7 +338,6 @@ document.addEventListener("click", async event => {
   finally { button.disabled = false; }
 });
 
-options.id = new URL(location.href).searchParams.get("id");
 try { session = await api("/api/session"); }
 catch (error) { showMessage(error.message, true); }
 await render();

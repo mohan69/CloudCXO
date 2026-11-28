@@ -5,12 +5,12 @@ const publicCandidate = "id,role,skills,experience,mode,city,start,summary";
 const identity = request => {
   const id = request.headers.get("oai-authenticated-user-id");
   const email = request.headers.get("oai-authenticated-user-email");
-  return id && email ? { id, email: email.toLowerCase() } : null;
+  return id && email ? { id, email: email.toLowerCase(), source: "sites" } : null;
 };
-const isStaff = (user, env) => Boolean(user && (env.CLOUDCXO_TEAM_EMAILS || "")
+const isStaff = (user, env) => Boolean(user?.source === "sites" && (env.CLOUDCXO_TEAM_EMAILS || "")
   .toLowerCase().split(",").map(value => value.trim()).includes(user.email));
-const reply = (data, status = 200) => new Response(JSON.stringify(data), {
-  status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
+const reply = (data, status = 200, extraHeaders = {}) => new Response(JSON.stringify(data), {
+  status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", ...extraHeaders },
 });
 class RequestError extends Error {
   constructor(message, status = 400) {
@@ -27,6 +27,113 @@ const normalized = value => value.normalize("NFKC").trim().toLowerCase().replace
 const skills = value => JSON.parse(value);
 const roleView = row => ({ ...row, skills: skills(row.skills) });
 const lookups = { modes: ["Remote", "Hybrid", "Onsite"], engagements: ["Fractional", "Interim", "Project-based", "Contract", "Permanent"] };
+const sessionName = "__Host-cloudcxo_session";
+const sessionAge = 7 * 24 * 60 * 60;
+const encoder = new TextEncoder();
+const randomText = size => Array.from(crypto.getRandomValues(new Uint8Array(size)), byte => byte.toString(16).padStart(2, "0")).join("");
+const hex = value => Array.from(new Uint8Array(value), byte => byte.toString(16).padStart(2, "0")).join("");
+const digest = async value => hex(await crypto.subtle.digest("SHA-256", encoder.encode(value)));
+const equalSecret = (a, b) => {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return difference === 0;
+};
+const cookie = (value, age) => `${sessionName}=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${age}`;
+
+function tokenFrom(request) {
+  return request.headers.get("cookie")?.split(";").map(value => value.trim())
+    .find(value => value.startsWith(sessionName + "="))?.slice(sessionName.length + 1);
+}
+async function emailIdentity(request, db) {
+  const token = tokenFrom(request);
+  if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
+  const account = await one(db, `SELECT a.id,a.email FROM email_accounts a JOIN email_sessions s ON s.account_id=a.id
+    WHERE s.token_hash=? AND s.expires_at>?`, await digest(token), Date.now());
+  return account ? { ...account, source: "email" } : null;
+}
+async function passwordHash(password, salt, pepper) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(pepper), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const protectedValue = await crypto.subtle.sign("HMAC", key, encoder.encode(password));
+  const material = await crypto.subtle.importKey("raw", protectedValue, "PBKDF2", false, ["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: encoder.encode(salt), iterations: 100000 }, material, 256));
+}
+function authFields(input, enforceLength = true) {
+  const email = field(input, "email", 180).toLowerCase();
+  const password = input.password;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail("Enter a valid email address.");
+  if (typeof password !== "string" || password.length > 256 || !password.length || (enforceLength && password.length < 12))
+    fail(enforceLength ? "Use a password with at least 12 characters." : "Enter your password.");
+  return { email, password };
+}
+async function throttle(db, request, email, action) {
+  const window = Math.floor(Date.now() / 900_000);
+  const ip = request.headers.get("cf-connecting-ip") || "";
+  const keys = [[await digest(action + ":" + ip + ":" + email), 8]];
+  if (ip) keys.push([await digest(action + ":network:" + ip), 40]);
+  for (const [key, limit] of keys) {
+    const row = await one(db, `INSERT INTO auth_attempts(key,bucket,attempts) VALUES(?,?,1)
+      ON CONFLICT(key,bucket) DO UPDATE SET attempts=attempts+1 RETURNING attempts`, key, window);
+    if (row.attempts > limit) fail("Too many attempts. Try again in a few minutes.", 429);
+  }
+  if (Math.random() < 0.025) await changed(db, "DELETE FROM auth_attempts WHERE bucket<?", window - 4);
+}
+async function openSession(db, id, password, extra = {}) {
+  const token = randomText(32);
+  const [, session] = await db.batch([
+    statement(db, "DELETE FROM email_sessions WHERE expires_at<=?", Date.now()),
+    statement(db, `INSERT INTO email_sessions(token_hash,account_id,expires_at)
+      SELECT ?,id,? FROM email_accounts WHERE id=? AND password_hash=?`, await digest(token), Date.now() + sessionAge * 1000, id, password),
+  ]);
+  if (!session.meta.changes) fail("Your password changed. Sign in again.", 409);
+  return reply({ signedIn: true, ...extra }, 200, { "set-cookie": cookie(token, sessionAge) });
+}
+async function emailAuth(path, request, env, input) {
+  const db = env.DB;
+  if (path === "/api/auth/signout") {
+    const token = tokenFrom(request);
+    if (token && /^[a-f0-9]{64}$/.test(token)) await changed(db, "DELETE FROM email_sessions WHERE token_hash=?", await digest(token));
+    return reply({ signedIn: false }, 200, { "set-cookie": cookie("", 0) });
+  }
+  const action = path.split("/").at(-1);
+  if (!["signup", "signin", "recover"].includes(action)) fail("Page not found.", 404);
+  if (typeof env.CLOUDCXO_PASSWORD_PEPPER !== "string" || env.CLOUDCXO_PASSWORD_PEPPER.length < 32)
+    fail("Email sign-in is temporarily unavailable.", 503);
+  const { email, password } = authFields(input, action !== "signin");
+  await throttle(db, request, email, action);
+  if (action === "signup") {
+    const id = "email:" + crypto.randomUUID();
+    const salt = randomText(16);
+    const recovery = randomText(16);
+    const passwordDigest = await passwordHash(password, salt, env.CLOUDCXO_PASSWORD_PEPPER);
+    const rows = await changed(db, `INSERT INTO email_accounts(id,email,salt,password_hash,recovery_hash,created_at) VALUES(?,?,?,?,?,?)
+      ON CONFLICT(email) DO NOTHING`, id, email, salt, passwordDigest, await digest(recovery), Date.now());
+    if (!rows) fail("This email already has an account. Sign in or use your recovery code.", 409);
+    return openSession(db, id, passwordDigest, { recovery });
+  }
+  const account = await one(db, "SELECT id,salt,password_hash,recovery_hash FROM email_accounts WHERE email=?", email);
+  if (action === "signin") {
+    const hash = await passwordHash(password, account?.salt || "00000000000000000000000000000000", env.CLOUDCXO_PASSWORD_PEPPER);
+    if (!account || !equalSecret(hash, account.password_hash)) fail("Email or password is incorrect.", 401);
+    return openSession(db, account.id, hash);
+  }
+  const code = field(input, "recovery code", 64).toLowerCase().replace(/[\s-]/g, "");
+  const recoveryHash = await digest(code);
+  if (!account || !/^[a-f0-9]{32}$/.test(code) || !equalSecret(recoveryHash, account.recovery_hash))
+    fail("Email or recovery code is incorrect.", 401);
+  const salt = randomText(16);
+  const recovery = randomText(16);
+  const nextRecoveryHash = await digest(recovery);
+  const passwordDigest = await passwordHash(password, salt, env.CLOUDCXO_PASSWORD_PEPPER);
+  const [updated] = await db.batch([
+    statement(db, "UPDATE email_accounts SET salt=?,password_hash=?,recovery_hash=? WHERE id=? AND recovery_hash=?",
+      salt, passwordDigest, nextRecoveryHash, account.id, recoveryHash),
+    statement(db, `DELETE FROM email_sessions WHERE account_id=? AND EXISTS (
+      SELECT 1 FROM email_accounts WHERE id=? AND recovery_hash=?)`, account.id, account.id, nextRecoveryHash),
+  ]);
+  if (!updated.meta.changes) fail("That recovery code has already been used.", 409);
+  return openSession(db, account.id, passwordDigest, { recovery });
+}
 
 function field(input, name, max, required = true) {
   const value = typeof input[name] === "string" ? input[name].trim() : "";
@@ -297,14 +404,16 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     if (!path.startsWith("/api/")) return assetResponse(path, request.method);
-    const user = identity(request);
-    const staff = isStaff(user, env);
-    if (path === "/api/session" && request.method === "GET") return reply({ signedIn: Boolean(user), staff, ...(user ? { email: user.email } : {}) });
     try {
       const db = env.DB;
+      const user = await emailIdentity(request, db) || identity(request);
+      const staff = isStaff(user, env);
+      if (path === "/api/session" && request.method === "GET") return reply({ signedIn: Boolean(user), staff, ...(user ? { email: user.email, source: user.source } : {}) });
       if (path === "/api/requirements" && request.method === "GET") return reply(await publicBoard(db, url));
-      if (!user) fail("Sign in to continue.", 401);
-      if (request.method === "GET") return reply(await readApi(path, db, user, staff, url));
+      if (request.method === "GET") {
+        if (!user) fail("Sign in to continue.", 401);
+        return reply(await readApi(path, db, user, staff, url));
+      }
       if (request.method !== "POST") fail("Method not allowed.", 405);
       if (request.headers.get("origin") !== url.origin || !request.headers.get("content-type")?.startsWith("application/json"))
         fail("Invalid request origin.", 403);
@@ -313,6 +422,8 @@ export default {
       let input;
       try { input = JSON.parse(body); } catch { fail("Invalid form data."); }
       if (!input || typeof input !== "object" || Array.isArray(input)) fail("Invalid form data.");
+      if (path.startsWith("/api/auth/")) return await emailAuth(path, request, env, input);
+      if (!user) fail("Sign in to continue.", 401);
       return reply(await writeApi(path, db, user, staff, input));
     } catch (error) {
       return error instanceof RequestError ? reply({ error: error.message }, error.status)
